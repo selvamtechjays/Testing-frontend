@@ -38,7 +38,7 @@ function renderList(...handlers: Parameters<typeof server.use>) {
 }
 
 /** The polite live region that reads a search outcome aloud. */
-const liveRegion = () => document.querySelector('[aria-live="polite"]');
+const liveRegion = () => document.querySelector('.task-search-live');
 
 const searchBox = () => screen.findByRole('searchbox', { name: 'Search tasks' });
 

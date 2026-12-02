@@ -1,0 +1,70 @@
+/* Feedback prompt: thumbs, then (after thumbs down) the correction form. */
+.feedback-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  animation: fade-in var(--duration-base) var(--ease-standard);
+}
+
+.feedback-thumbs,
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.feedback-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.feedback-thumb--down {
+  transform: rotate(180deg);
+}
+
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.feedback-question {
+  margin: 0 0 var(--space-3);
+  font-weight: var(--font-weight-semibold);
+}
+
+.feedback-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.feedback-tags legend {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A 44px row so the checkbox is a real target. */
+.feedback-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}
+
+.feedback-failed {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.feedback-tag input {
+  min-height: auto;
+  padding: 0;
+}

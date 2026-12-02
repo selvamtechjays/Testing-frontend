@@ -306,7 +306,7 @@ describe('task list: filters, sort and overdue summary (Task-23)', { timeout: 15
     renderList(listTasksMatching(all));
     await waitFor(() => expect(listedTitles()).toHaveLength(4));
     await userEvent.selectOptions(await select('Due'), 'overdue');
-    const live = document.querySelector('[aria-live="polite"]');
+    const live = document.querySelector('.task-search-live');
     await waitFor(() => expect(live).toHaveTextContent('2 tasks found.'));
   });
 

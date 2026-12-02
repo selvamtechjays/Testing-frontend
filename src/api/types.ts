@@ -59,3 +59,54 @@ export const DEFAULT_FILTERS: ListFilters = {
   sort: 'newest',
   tag: 'any',
 };
+
+/** The error codes the AI quick-add operations add to the shared ones (shared contract, section 8). */
+export const ERROR_CODES = { conflict: 'CONFLICT', rateLimited: 'RATE_LIMITED' } as const;
+
+export type DraftStatus = 'ready' | 'needs_human' | 'confirmed' | 'discarded';
+
+/** One AI draft as quick-add and discard answer it. The owner is never exposed. */
+export interface Draft {
+  id: string;
+  title: string;
+  /** A calendar date, YYYY-MM-DD; null when the sentence named none. */
+  dueDate: string | null;
+  priority: TaskPriority;
+  /** Ids of the user's own tags, at most 5. */
+  tagIds: string[];
+  /** The id of one of the user's pending tasks the draft looks like, or null. */
+  possibleDuplicateOf: string | null;
+  status: DraftStatus;
+  /** Opaque trace id; never shown to the user. */
+  traceId: string;
+}
+
+/** What confirm may change on a draft; a field left out keeps the draft's value. */
+export interface ConfirmEdits {
+  title?: string;
+  dueDate?: string | null;
+  priority?: TaskPriority;
+  tagIds?: string[];
+}
+
+export type FeedbackVerdict = 'good' | 'bad';
+
+/** What a thumbs up or down sends; `correct` is only sent with a thumbs down. */
+export interface FeedbackBody {
+  verdict: FeedbackVerdict;
+  correct?: ConfirmEdits;
+}
+
+/** The feedback row as the server stores and returns it. */
+export interface FeedbackRecord {
+  id: string;
+  verdict: FeedbackVerdict;
+  correct: ConfirmEdits | null;
+  createdAt: string;
+}
+
+/** A draft read back: the draft, the task it became (if any) and its feedback (if any). */
+export interface DraftRead extends Draft {
+  createdTaskId: string | null;
+  feedback: Pick<FeedbackRecord, 'verdict' | 'correct' | 'createdAt'> | null;
+}

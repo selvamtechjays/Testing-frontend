@@ -9,7 +9,7 @@ origin: implemented
 design_confidence: Confirmed
 implemented_at: 2026-11-20T12:40:00Z
 implemented_by_commit: pending
-implemented_by_task: FEAT-TASK-01-2, FEAT-TASK-02-2, FEAT-TASK-03-2, FEAT-PLAT-01-2, Task-22, Task-23, Task-24, FEAT-TAG-03-2, FEAT-TAG-04-2, FEAT-TAG-02-2
+implemented_by_task: FEAT-TASK-01-2, FEAT-TASK-02-2, FEAT-TASK-03-2, FEAT-PLAT-01-2, Task-22, Task-23, Task-24, FEAT-TAG-03-2, FEAT-TAG-04-2, FEAT-TAG-02-2, Task-42
 mapped_from: src/pages/TaskListPage.tsx
 mapped_from_line: 143
 mapped_from_commit: pending
@@ -58,6 +58,8 @@ The one working screen of TaskNest: shows the signed-in user's tasks newest firs
 - Task notes (Task-24): every row has a Notes button named "Notes for <title>" (`aria-expanded`, and `aria-controls` pointing at the panel while it is open; off while the row's add is unsaved or the row is leaving) and, when the task has notes, a "Has notes" chip beside its status, priority and due words. The button opens a panel inside the row, below its fields: a labelled textarea ("Notes for <title>", `maxLength` 1000, newlines allowed, focused on open), a "N characters left" line tied to it by `aria-describedby` (announced politely only at 0), and Save, Cancel and, when notes are saved, Clear notes. Save sends `{ notes }` through the shared optimistic path (`changeNotes`) only when the trimmed text differs from the saved notes (empty or spaces = null = no notes, DEC-240), closes the panel and returns focus to that row's Notes button (DEC-239); a refused save restores the confirmed notes with the usual failure message. Clear notes swaps the buttons for an in-panel "Clear these notes?" confirmation (Clear notes / Keep notes; Keep returns focus to Clear notes). Only one panel is open at a time, held by `TaskList` (`openId`). Escape, handled on the panel and never on the document, backs out of the confirmation or otherwise closes like Cancel. Any close that loses a typed change (Escape, Cancel, Notes pressed on the open row, opening another row's panel, the open row leaving the list) sets one polite line, "Your changes to the notes were not saved.", cleared when any panel opens (DEC-238, DEC-242, DEC-251). The draft follows a changed saved value only while the box holds no unsaved change. Search never looks at notes; adding a task stays one step (no notes on the add form).
 - Theme (Task-21): a sun/moon toggle in the header, on every screen, switches light and dark; the choice is kept on this device, and the default follows the device setting.
 
+- Quick add with AI (Task-42): a labelled box "Quick add with AI" above the normal add form, shown only where the add form is. A sentence (up to 500 characters) plus Enter or the "Draft task" button asks the assistant for a draft; the box and button are inert and a polite live region reads "Drafting..." while it works (a draft can take about 30 seconds, no client deadline). A ready draft shows as a "Draft task" card (title, due date or "No due date", priority, tag chips, a possible-duplicate warning) with Confirm, Edit and Discard. Nothing is saved until Confirm. Edit opens the normal add form in draft mode (Save, Cancel, tags read-only). A thumbs up or down prompt follows a confirm or discard; thumbs down asks "What should it have been?". A draft the assistant could not make shows "Couldn't draft that, please add it manually", keeps the sentence and moves focus to the normal add form.
+
 ## Task tags (FEAT-TAG-03, FEAT-TAG-04 and FEAT-TAG-02 built)
 
 Built by FEAT-TAG-03, FEAT-TAG-04 and FEAT-TAG-02 (DEC-260 to DEC-265, DEC-280 onward). All of it lives on this page as sections and row parts, not as new routes; the bullets below are the design and the "As built" bullets say what the code does. Read `.jetrix/shared-context/ui-standards.md` before building: tokens only, 44px targets, light and dark through tokens, 360px, keyboard.
@@ -87,6 +89,7 @@ Built by FEAT-TAG-03, FEAT-TAG-04 and FEAT-TAG-02 (DEC-260 to DEC-265, DEC-280 o
 - Overdue summary visible ("N overdue") above the list
 - Row with the "Has notes" chip; row with its notes panel open (editing, or confirming "Clear these notes?"); the not-saved line after a panel closed with a typed change
 - Save-failed message after rollback
+- Quick add: idle, drafting, draft ready (card), editing the draft, confirming or discarding, feedback prompt (thumbs, correction form, failed send), fallback message, slow-down message (429)
 - Session expired / missing → redirect to /signin
 
 ## Consumes Endpoints
@@ -101,6 +104,11 @@ Built by FEAT-TAG-03, FEAT-TAG-04 and FEAT-TAG-02 (DEC-260 to DEC-265, DEC-280 o
 - Create tag (the picker's Create tag field only; planned) — ../../../../../../backend/context/code-context/backend/domains/tag/endpoints/create-tag.md (EP-TAG-02)
 - Rename or recolour tag (Manage tags; planned) — ../../../../../../backend/context/code-context/backend/domains/tag/endpoints/update-tag.md (EP-TAG-03)
 - Delete tag (Manage tags; planned) — ../../../../../../backend/context/code-context/backend/domains/tag/endpoints/delete-tag.md (EP-TAG-04)
+- Quick add draft (sentence and local date in, draft out; a needs_human draft is a success) - POST /api/ai/quick-add (backend AI draft endpoints, Task-42)
+- Confirm draft (optional edits in, created task out; the task joins the list through the same add path, overdue count included) - POST /api/ai/drafts/:id/confirm
+- Discard draft - POST /api/ai/drafts/:id/discard
+- Draft feedback (good, or bad with a correction) - POST /api/ai/drafts/:id/feedback
+- Read a draft back - GET /api/ai/drafts/:id
 
 ## Used by Features
 
@@ -113,6 +121,7 @@ Built by FEAT-TAG-03, FEAT-TAG-04 and FEAT-TAG-02 (DEC-260 to DEC-265, DEC-280 o
 - FEAT-TAG-03 Tag tasks from the task list (built, Subtask-30)
 - FEAT-TAG-04 Filter the task list by tag (built, Subtask-32)
 - FEAT-TAG-02 Manage tags (built, Subtask-34)
+- Task-42 AI Quick Add (built, frontend unit)
 
 ## Permissions
 
@@ -221,3 +230,13 @@ Built by FEAT-TAG-03, FEAT-TAG-04 and FEAT-TAG-02 (DEC-260 to DEC-265, DEC-280 o
 - [test › src/pages/TaskListPage.manage-tags.test.tsx]
 - [test › e2e/task-manage-tags.spec.ts]
 - Requirement: task-tags — FEAT-TAG-02, FEAT-TAG-03, FEAT-TAG-04 (DEC-260 to DEC-265, DEC-280 onward; all three built)
+- Task: Task-42 AI Quick Add (decisions DEC-321, DEC-323, DEC-342 to DEC-350)
+- [code › src/pages/TaskListPage.tsx] (QuickAdd, QuickAddSurface, Task-42)
+- [code › src/ai/useQuickAdd.ts] (draft state machine)
+- [code › src/api/ai.ts] (quickAdd, confirmDraft, discardDraft, sendFeedback, getDraft)
+- [code › src/components/QuickAddBox.tsx]
+- [code › src/components/DraftPreviewCard.tsx]
+- [code › src/components/FeedbackPrompt.tsx]
+- [code › src/components/AddTaskForm.tsx] (draft mode when initial is passed)
+- [test › src/pages/TaskListPage.quick-add.test.tsx]
+- [test › e2e/quick-add.spec.ts]
