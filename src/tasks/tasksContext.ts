@@ -52,6 +52,8 @@ export interface TasksValue {
   overdueCount: number;
   /** Shows the task at the top at once and saves in the background; resolves false if the save failed. */
   addTask: (input: NewTask) => Promise<boolean>;
+  /** Takes in a task the server already saved (a confirmed AI draft): same list and overdue bookkeeping as an add, no request. */
+  adoptTask: (task: Task) => void;
   /** Ticks a Pending task or unticks a Completed one; the row keeps its place. */
   toggleStatus: (id: string) => Promise<boolean>;
   /** Changes the title at once and saves it; a failed save restores the stored title. */

@@ -410,6 +410,25 @@ function useAddTask({ commit, remember, todayRef, adjustOverdue, beginChange }: 
   );
 }
 
+/**
+ * Takes in a task the server already saved (an AI draft that was confirmed) through the same
+ * bookkeeping as a normal add: it joins the top of the list, is remembered as confirmed, and moves
+ * the overdue count by the same delta, so no refetch is needed (DEC-346).
+ */
+function useAdoptTask({ commit, remember, todayRef, adjustOverdue, beginChange }: TaskStore) {
+  return useCallback(
+    (task: Task) => {
+      // Bumps the epoch so a list response that left before this cannot overwrite the count.
+      const settled = beginChange();
+      remember(task);
+      commit((list) => (list.some((row) => row.id === task.id) ? list : insertTemp(list, task)));
+      adjustOverdue(overdueDelta(null, task, todayRef.current));
+      settled();
+    },
+    [commit, remember, adjustOverdue, todayRef, beginChange],
+  );
+}
+
 /** What a saved change confirms: for tags, the ids sent with the names the row shows now. */
 function settledValue<K extends EditableField>(
   field: K,
@@ -625,7 +644,9 @@ function useCountedDelete(store: TaskStore) {
 
 type Actions = ReturnType<typeof useFieldChanges> &
   ReturnType<typeof useCountedDelete> &
-  ReturnType<typeof useTagActions> & { addTask: ReturnType<typeof useAddTask> } & {
+  ReturnType<typeof useTagActions> & {
+    adding: { addTask: ReturnType<typeof useAddTask>; adoptTask: ReturnType<typeof useAdoptTask> };
+  } & {
     tagList: ReturnType<typeof useTagList>;
     tagFilter: TagFilterState;
     tagManagement: ReturnType<typeof useTagManagement>;
@@ -674,7 +695,7 @@ function useTagsValue({
 function useTasksValue(store: TaskStore, actions: Actions): TasksValue {
   const { tasks, load, search, setSearch, retrySearch, searching, appliedQuery } = store;
   const { filters, setFilter, clearFilters, filtersApplied, today, overdueCount } = store;
-  const { addTask, toggleStatus, editTitle, changeDueDate, changePriority, changeNotes } = actions;
+  const { adding, toggleStatus, editTitle, changeDueDate, changePriority, changeNotes } = actions;
   const { startDelete, undoDelete, deletePending } = actions;
   const tagsValue = useTagsValue(actions);
   return useMemo<TasksValue>(
@@ -692,7 +713,7 @@ function useTasksValue(store: TaskStore, actions: Actions): TasksValue {
       filtersApplied,
       today,
       overdueCount,
-      addTask,
+      ...adding,
       toggleStatus,
       editTitle,
       changeDueDate,
@@ -717,7 +738,7 @@ function useTasksValue(store: TaskStore, actions: Actions): TasksValue {
       filtersApplied,
       today,
       overdueCount,
-      addTask,
+      adding,
       toggleStatus,
       editTitle,
       changeDueDate,
@@ -750,6 +771,8 @@ export function TasksProvider({
   const tagFilter = useTagFilter({ ...listFilters, tagList });
   const store = useTaskStore(listFilters, tagFilter);
   const addTask = useAddTask(store);
+  const adoptTask = useAdoptTask(store);
+  const adding = useMemo(() => ({ addTask, adoptTask }), [addTask, adoptTask]);
   const changes = useFieldChanges(store);
   const deletion = useCountedDelete(store);
   const tagActions = useTagActions({
@@ -766,7 +789,7 @@ export function TasksProvider({
     tagDeleted: tagFilter.tagDeleted,
   });
   const value = useTasksValue(store, {
-    addTask,
+    adding,
     ...changes,
     ...deletion,
     ...tagActions,

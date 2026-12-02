@@ -1,8 +1,17 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  isQuickAddBusy,
+  quickAddMessage,
+  useQuickAdd,
+  type QuickAddPhase,
+} from '../ai/useQuickAdd';
 import { AddTaskForm } from '../components/AddTaskForm';
+import { DraftPreviewCard } from '../components/DraftPreviewCard';
 import { FailureNotice } from '../components/FailureNotice';
+import { FeedbackPrompt } from '../components/FeedbackPrompt';
 import { ManageTagsPanel } from '../components/ManageTagsPanel';
 import { OverdueSummary } from '../components/OverdueSummary';
+import { QuickAddBox } from '../components/QuickAddBox';
 import { StatusMessage } from '../components/StatusMessage';
 import { TaskFilterBar } from '../components/TaskFilterBar';
 import { TaskList } from '../components/TaskList';
@@ -21,6 +30,7 @@ import { FailureNoticeProvider, useFailureNotice } from '../lib/FailureNoticeCon
 import { filtersActive } from '../tasks/listFilters';
 import { TasksProvider } from '../tasks/TasksProvider';
 import type { ListStatus } from '../tasks/tasksContext';
+import { tagsForIds } from '../tasks/taskState';
 import { useTasks } from '../tasks/useTasks';
 
 /** The Manage tags panel, mounted only while it is open so it reads the tags afresh each time. */
@@ -143,12 +153,106 @@ function FilterTools({ managing, onToggleManage, onCloseManage, manageRef }: Fil
   );
 }
 
+const SETTLED_PHASES: ReadonlySet<QuickAddPhase> = new Set(['idle', 'done']);
+
+/**
+ * Puts focus where the person's hands should go next (DEC-345): a draft that could not be made sends
+ * them to the normal add form, and anything that ends the flow after a request returns them to the
+ * box, whose input was disabled and lost focus. The card and the prompt focus themselves.
+ */
+function useQuickAddFocus(
+  phase: QuickAddPhase,
+  boxRef: RefObject<HTMLInputElement | null>,
+  addFormRef: RefObject<HTMLInputElement | null>,
+) {
+  const before = useRef(phase);
+  useEffect(() => {
+    const was = before.current;
+    before.current = phase;
+    if (was === phase) return;
+    if (phase === 'needs_human') addFormRef.current?.focus();
+    else if (SETTLED_PHASES.has(phase) && !SETTLED_PHASES.has(was)) boxRef.current?.focus();
+  }, [phase, boxRef, addFormRef]);
+}
+
+type Quick = ReturnType<typeof useQuickAdd>;
+
+/** Below the box: the draft card, its editor, or the feedback prompt, by the hook's state. */
+function QuickAddSurface({ quick }: { quick: Quick }) {
+  const { tasks, tags, today } = useTasks();
+  const { state } = quick;
+  const { draft, phase } = state;
+  const busy = isQuickAddBusy(phase);
+  if (draft === null) return null;
+  if (phase === 'feedback') {
+    return (
+      <FeedbackPrompt
+        draft={draft}
+        tags={tags}
+        today={today}
+        status={state.feedback}
+        onSend={(body) => void quick.sendFeedback(body)}
+        onDismiss={quick.dismissFeedback}
+      />
+    );
+  }
+  if (state.editing) {
+    return (
+      <AddTaskForm
+        today={today}
+        initial={{ title: draft.title, dueDate: draft.dueDate, priority: draft.priority }}
+        readOnlyTags={tagsForIds(tags, draft.tagIds)}
+        onSubmitOverride={(values) => void quick.confirm(values)}
+        onCancel={quick.cancelEdit}
+        busy={busy}
+      />
+    );
+  }
+  const duplicate = tasks.find((task) => task.id === draft.possibleDuplicateOf)?.title ?? null;
+  return (
+    <DraftPreviewCard
+      draft={draft}
+      tags={tags}
+      duplicateTitle={duplicate}
+      onConfirm={() => void quick.confirm()}
+      onEdit={quick.startEdit}
+      onDiscard={() => void quick.discard()}
+      busy={busy}
+    />
+  );
+}
+
+/** The quick-add box, and below it the card, the draft editor or the feedback prompt (DEC-342). */
+function QuickAdd({ addFormRef }: { addFormRef: RefObject<HTMLInputElement | null> }) {
+  const { adoptTask } = useTasks();
+  const quick = useQuickAdd({ adopt: adoptTask });
+  const boxRef = useRef<HTMLInputElement>(null);
+  const { state } = quick;
+  useQuickAddFocus(state.phase, boxRef, addFormRef);
+  const message = quickAddMessage(state);
+  return (
+    <>
+      <QuickAddBox
+        value={state.text}
+        onChange={quick.setText}
+        onSubmit={() => void quick.submit()}
+        busy={isQuickAddBusy(state.phase)}
+        message={message.text}
+        isError={message.isError}
+        inputRef={boxRef}
+      />
+      <QuickAddSurface quick={quick} />
+    </>
+  );
+}
+
 function Content() {
   const { tasks, status, addTask, deletePending, undoDelete } = useTasks();
   const { searching, searchApplied, filtersApplied, today } = useTasks();
   const { message, dismiss } = useFailureNotice();
   const [managing, setManaging] = useState(false);
   const manageRef = useRef<HTMLButtonElement>(null);
+  const addFormRef = useRef<HTMLInputElement>(null);
   const closeManage = () => {
     setManaging(false);
     manageRef.current?.focus();
@@ -164,7 +268,10 @@ function Content() {
         <h1>{copy.homeHeading}</h1>
         <p className="page-intro">{copy.homeIntro}</p>
       </div>
-      {canAdd ? <AddTaskForm onAdd={(task) => void addTask(task)} today={today} /> : null}
+      {canAdd ? <QuickAdd addFormRef={addFormRef} /> : null}
+      {canAdd ? (
+        <AddTaskForm onAdd={(task) => void addTask(task)} today={today} inputRef={addFormRef} />
+      ) : null}
       {canSearch ? (
         <FilterTools
           managing={managing}

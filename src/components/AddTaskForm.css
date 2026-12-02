@@ -40,3 +40,11 @@
     min-width: 6rem;
   }
 }
+
+/* Draft mode: the draft's tags sit on their own line, read-only. */
+.add-task-draft-tags {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
