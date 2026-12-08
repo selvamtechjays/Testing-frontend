@@ -47,13 +47,11 @@
 
 .shell-main {
   width: 100%;
-  max-width: var(--size-content);
-  margin: 0 auto;
   padding: var(--space-5) var(--space-4) var(--space-6);
 }
 
-/* Each screen rises in as it mounts */
-.shell-main > *:not(.auth) {
+/* Each screen rises in as it mounts. The Undo message keeps its own centring slide-in. */
+.shell-main > *:not(.auth):not(.undo-message) {
   animation: page-enter var(--duration-slow) var(--ease-emphasized) both;
 }
 
