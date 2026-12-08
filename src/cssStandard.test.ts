@@ -325,3 +325,45 @@ describe('CSS standard §23 (DEC-110)', () => {
     });
   });
 });
+
+// Task-45 (DEC-380): the Task List fills the window. The shared main frame carries no width cap;
+// the narrow, readable measures live on the pieces that need them.
+describe('layout widths (Task-45, DEC-380)', () => {
+  const cssOf = (name: string) => files.find((f) => f.name === name)?.css ?? '';
+  // The bodies of rules whose selector is exactly `selector` (top level, inside @media, or last in
+  // a list); a descendant rule such as `.parent .selector` is a different rule and is not matched.
+  const blocks = (css: string, selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+    const rule = new RegExp(String.raw`(?:^|[{},])\s*${escaped}\s*\{([^}]*)\}`, 'g');
+    return [...css.matchAll(rule)].map((match) => match[1]);
+  };
+
+  it('the .shell-main frame declares no max-width in any rule (AC-1 AC-3)', () => {
+    const shellMain = blocks(cssOf('App.css'), '.shell-main');
+    expect(shellMain.length).toBeGreaterThan(0);
+    for (const block of shellMain) expect(block).not.toMatch(/max-width/);
+  });
+
+  it('the retired --size-content token is gone and --size-auth remains (AC-5 AC-10)', () => {
+    for (const { name, css } of files) expect(css, name).not.toMatch(/--size-content/);
+    expect(indexCss).toMatch(/--size-auth:\s*26rem;/);
+  });
+
+  it('Sign in and Create account keep their centred card capped by --size-auth (AC-5)', () => {
+    const [auth] = blocks(cssOf('components/AuthCard.css'), '.auth');
+    expect(auth).toMatch(/max-width:\s*var\(--size-auth\);/);
+    expect(auth).toMatch(/margin:\s*0 auto;/);
+  });
+
+  it('the page-entry rise leaves the Undo message out, so its centring transform holds (AC-8)', () => {
+    const entry = /\.shell-main\s*>\s*\*([^{]*)\{[^}]*animation:\s*page-enter/.exec(
+      cssOf('App.css'),
+    );
+    expect(entry?.[1]).toMatch(/:not\(\.undo-message\)/);
+  });
+
+  it('the empty and no-match message keeps its short measure (AC-7)', () => {
+    const [text] = blocks(cssOf('components/TaskListStates.css'), '.task-list-empty-text');
+    expect(text).toMatch(/max-width:\s*20rem;/);
+  });
+});
