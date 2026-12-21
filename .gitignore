@@ -31,3 +31,5 @@ coverage
 # Playwright
 playwright-report
 test-results
+# Delivery OS working files (local only)
+.jetrix/

@@ -204,7 +204,7 @@ test.describe('Task List fills the window: edge states (Task-45)', () => {
     await stubSignedIn(page, false);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    const text = page.locator('.task-list-empty-text').first();
+    const text = page.getByText('No tasks yet. Add your first task above.', { exact: true });
     await expect(text).toBeVisible();
     expect((await text.boundingBox())?.width).toBeLessThanOrEqual(20 * REM);
 

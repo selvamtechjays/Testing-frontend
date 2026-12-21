@@ -2,13 +2,9 @@
 // requires: frontend-running (Playwright webServer builds and previews the app, proxying /api); backend-running (real API on :4000 with Task-22 search and Task-23 due dates, priority and filters); real-db
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { signInAsEmptyUser } from './fixtures/sharedUsers';
 
-const PASSWORD = 'correct-horse-9';
 const NO_FILTER_MATCH = 'No tasks match your filters.';
-
-/** A unique username per run (3 to 30 letters, numbers, underscores) so reruns never collide. */
-const uniqueName = (prefix: string) =>
-  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 interface SeedTask {
   title: string;
@@ -33,7 +29,6 @@ interface Person {
 /** A fresh browser context signed in as a new user who owns exactly the given tasks. */
 async function personWith(
   browser: Browser,
-  prefix: string,
   tasks: SeedTask[],
   options: ContextOptions = {},
 ): Promise<Person> {
@@ -41,10 +36,7 @@ async function personWith(
   const context = await browser.newContext(contextOptions);
   if (now) await context.clock.setFixedTime(new Date(now));
   const page = await context.newPage();
-  const registered = await page.request.post('/api/auth/register', {
-    data: { username: uniqueName(prefix), password: PASSWORD },
-  });
-  expect(registered.ok()).toBe(true);
+  await signInAsEmptyUser(context);
   // Oldest first, so the newest-first list reads back in reverse.
   for (const task of tasks) {
     const created = await page.request.post('/api/tasks', {
@@ -119,8 +111,8 @@ const BRISBANE = { timezoneId: 'Australia/Brisbane', now: '2026-11-16T12:00:00+1
 
 test.describe('due dates never shift with the time zone', () => {
   test('the same date shows as 2026-11-20 in UTC-8 and UTC+10 (AC-9)', async ({ browser }) => {
-    const la = await personWith(browser, 'tzla', [{ title: 'Pay rent' }], LA);
-    const bne = await personWith(browser, 'tzbne', [{ title: 'Pay rent' }], BRISBANE);
+    const la = await personWith(browser, [{ title: 'Pay rent' }], LA);
+    const bne = await personWith(browser, [{ title: 'Pay rent' }], BRISBANE);
     for (const { page } of [la, bne]) {
       await setRowDate(page, 'Pay rent', '2026-11-20');
       await expect(rowFor(page, 'Pay rent')).toContainText('Due Nov 20, 2026');
@@ -136,7 +128,7 @@ test.describe('due dates never shift with the time zone', () => {
     browser,
   }) => {
     for (const zone of [LA, BRISBANE]) {
-      const { context, page } = await personWith(browser, 'tzadd', [], zone);
+      const { context, page } = await personWith(browser, [], zone);
       await page.getByLabel('New task').fill('Book flights');
       await page.getByLabel('Due date', { exact: true }).fill('2026-11-20');
       await page
@@ -157,7 +149,7 @@ test.describe("overdue, today and this week follow the user's own calendar", () 
   test('rows say Overdue and Due today; a completed row never says Overdue (AC-10)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'words', CALENDAR_SEED, LA);
+    const { context, page } = await personWith(browser, CALENDAR_SEED, LA);
     await expect(rowFor(page, 'Past due')).toContainText('Overdue');
     await expect(rowFor(page, 'Due now')).toContainText('Due today');
     await expect(rowFor(page, 'Done late')).toHaveCount(1);
@@ -169,7 +161,7 @@ test.describe("overdue, today and this week follow the user's own calendar", () 
   test('Overdue, Today and This week include the boundary days and nothing past them (AC-5)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'bounds', CALENDAR_SEED, LA);
+    const { context, page } = await personWith(browser, CALENDAR_SEED, LA);
     await select(page, 'Due').selectOption('overdue');
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('Past due');
@@ -196,7 +188,7 @@ test.describe('the date line and sorting', () => {
     browser,
   }) => {
     // 16 Nov 12:00 in LA is already 17 Nov 07:00 in Brisbane: "Due now" is overdue there.
-    const bne = await personWith(browser, 'bnedue', CALENDAR_SEED, {
+    const bne = await personWith(browser, CALENDAR_SEED, {
       timezoneId: 'Australia/Brisbane',
       now: '2026-11-17T07:00:00+10:00',
     });
@@ -207,7 +199,7 @@ test.describe('the date line and sorting', () => {
   test('sorting by due date puts no-date last, and by priority High, Medium, Low (AC-6)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'sorts', CALENDAR_SEED, LA);
+    const { context, page } = await personWith(browser, CALENDAR_SEED, LA);
     await select(page, 'Sort').selectOption('due');
     await expect(rows(page).first()).toContainText('Done late');
     await expect(rows(page).last()).toContainText('No date');
@@ -228,7 +220,7 @@ test.describe('filters, Clear filters and memory', () => {
   test('filters change the list, Clear filters keeps the search text, and no match is explained (AC-11)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'filt', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     await expect(rows(page)).toHaveCount(3);
     await page.getByRole('searchbox', { name: 'Search tasks' }).fill('o');
     await select(page, 'Status').selectOption('completed');
@@ -251,7 +243,7 @@ test.describe('filters, Clear filters and memory', () => {
   test('filters and sort survive a reload; the search text does not (AC-12)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'mem', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     await select(page, 'Sort').selectOption('due');
     await select(page, 'Status').selectOption('pending');
     await page.getByRole('searchbox', { name: 'Search tasks' }).fill('rent');
@@ -274,7 +266,7 @@ test.describe('filter privacy', () => {
   test('another user in the same browser context starts from the defaults (AC-12 AC-7)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'memA', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     await select(page, 'Sort').selectOption('priority');
     const keysOf = async () =>
       JSON.parse(
@@ -288,10 +280,7 @@ test.describe('filter privacy', () => {
     // Sign the first user out and a second one in, in the very same browser context.
     await page.getByRole('button', { name: 'Log out' }).click();
     await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(0);
-    const registered = await page.request.post('/api/auth/register', {
-      data: { username: uniqueName('memB'), password: PASSWORD },
-    });
-    expect(registered.ok()).toBe(true);
+    await signInAsEmptyUser(context);
     await page.goto('/');
     await expect(select(page, 'Sort')).toHaveValue('newest');
     await expect(select(page, 'Status')).toHaveValue('all');
@@ -301,13 +290,8 @@ test.describe('filter privacy', () => {
   });
 
   test("never shows one user another user's tasks under any filter (AC-7)", async ({ browser }) => {
-    const alice = await personWith(
-      browser,
-      'alice',
-      [{ title: 'Secret plan', priority: 'high' }],
-      LA,
-    );
-    const bob = await personWith(browser, 'bob', [{ title: 'Buy bread' }], LA);
+    const alice = await personWith(browser, [{ title: 'Secret plan', priority: 'high' }], LA);
+    const bob = await personWith(browser, [{ title: 'Buy bread' }], LA);
     await select(bob.page, 'Priority').selectOption('high');
     await expect(bob.page.getByText(NO_FILTER_MATCH).first()).toBeVisible();
     await expect(bob.page.getByText('Secret plan')).toHaveCount(0);
@@ -328,7 +312,7 @@ test.describe('overdue summary', () => {
   test('shows the count, applies the Overdue filter, and follows edits (AC-13 AC-14)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'sum', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     const summary = page.getByRole('button', { name: '2 overdue' });
     await expect(summary).toBeVisible();
     await select(page, 'Priority').selectOption('low');
@@ -351,7 +335,7 @@ test.describe('overdue summary', () => {
   test('editing a priority and clearing a date save and survive a reload (AC-3 AC-14)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'edit', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     await page.getByRole('combobox', { name: 'Priority for Fine' }).selectOption('high');
     await page.getByRole('button', { name: 'Clear date for Fine' }).click();
     await expect(page.getByLabel('Due date for Fine')).toHaveValue('');
@@ -364,7 +348,7 @@ test.describe('overdue summary', () => {
   test('a refused date edit rolls back and shows the usual failure message (AC-14)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'fail', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     await page.route('**/api/tasks/*', (route) =>
       route.request().method() === 'PATCH'
         ? route.fulfill({
@@ -391,7 +375,7 @@ test.describe('layout and keyboard', () => {
     test(`fits a 360px screen with no sideways scroll in ${colorScheme} mode (AC-15)`, async ({
       browser,
     }) => {
-      const { context, page } = await personWith(browser, `w360${colorScheme}`, seed, {
+      const { context, page } = await personWith(browser, seed, {
         ...LA,
         colorScheme,
         viewport: { width: 360, height: 740 },
@@ -450,7 +434,7 @@ test.describe('keyboard', () => {
   test('adding a task and editing its date and priority work with the keyboard alone (AC-15)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'kbd', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     // Add form: title, then Tab to the date, Tab to the priority, Tab to Add, Enter.
     await page.getByLabel('New task').click();
     await page.keyboard.type('Book flights');
@@ -488,7 +472,7 @@ test.describe('keyboard', () => {
   test('the filter bar and the overdue summary work with the keyboard alone (AC-15)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'kbdf', seed, LA);
+    const { context, page } = await personWith(browser, seed, LA);
     // Filter bar: Tab to the Due select, choose Overdue, then clear it with Enter.
     const due = select(page, 'Due');
     await page.getByLabel('New task').click();

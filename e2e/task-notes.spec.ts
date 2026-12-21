@@ -2,15 +2,12 @@
 // requires: frontend-running (Playwright webServer builds and previews the app, proxying /api); backend-running (real API on :4000 with Task-24 notes on create and update); real-db
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { signInAsEmptyUser } from './fixtures/sharedUsers';
 
-const PASSWORD = 'correct-horse-9';
 const NOT_SAVED = 'Your changes to the notes were not saved.';
 const NOTES = 'Call Ravi 98400 12345';
 // Surface colour tokens from src/index.css, as the browser reports a computed background.
 const SURFACE = { light: 'rgb(255, 255, 255)', dark: 'rgb(23, 23, 35)' } as const;
-
-const uniqueName = (prefix: string) =>
-  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 interface SeedTask {
   title: string;
@@ -25,16 +22,12 @@ interface Person {
 /** A fresh browser context signed in as a new user who owns exactly the given tasks. */
 async function personWith(
   browser: Browser,
-  prefix: string,
   tasks: SeedTask[],
   options: { colorScheme?: 'light' | 'dark'; viewport?: { width: number; height: number } } = {},
 ): Promise<Person> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  const registered = await page.request.post('/api/auth/register', {
-    data: { username: uniqueName(prefix), password: PASSWORD },
-  });
-  expect(registered.ok()).toBe(true);
+  await signInAsEmptyUser(context);
   for (const task of tasks) {
     const created = await page.request.post('/api/tasks', {
       data: { title: task.title, notes: task.notes },
@@ -80,7 +73,6 @@ function editTests(scheme: Scheme) {
   }) => {
     const { context, page } = await personWith(
       browser,
-      'notes',
       [{ title: 'Plain task' }, { title: 'Buy paint', notes: NOTES }],
       { colorScheme: scheme, viewport: PHONE },
     );
@@ -106,7 +98,7 @@ function editTests(scheme: Scheme) {
   });
 
   test(`add notes to a task that had none (AC-1 AC-6, ${scheme})`, async ({ browser }) => {
-    const { context, page } = await personWith(browser, 'addnote', [{ title: 'Plain task' }], {
+    const { context, page } = await personWith(browser, [{ title: 'Plain task' }], {
       colorScheme: scheme,
       viewport: PHONE,
     });
@@ -127,12 +119,10 @@ function closeTests(scheme: Scheme) {
   test(`clear notes with the in-panel confirmation (AC-2 AC-6 AC-10, ${scheme})`, async ({
     browser,
   }) => {
-    const { context, page } = await personWith(
-      browser,
-      'clear',
-      [{ title: 'Buy paint', notes: NOTES }],
-      { colorScheme: scheme, viewport: PHONE },
-    );
+    const { context, page } = await personWith(browser, [{ title: 'Buy paint', notes: NOTES }], {
+      colorScheme: scheme,
+      viewport: PHONE,
+    });
     await openWithKeyboard(page, 'Buy paint');
     await tabTo(page, page.getByRole('button', { name: 'Clear notes' }));
     await page.keyboard.press('Enter');
@@ -152,12 +142,10 @@ function closeTests(scheme: Scheme) {
   test(`Escape closes without saving and says so when text was typed (AC-8, ${scheme})`, async ({
     browser,
   }) => {
-    const { context, page } = await personWith(
-      browser,
-      'escape',
-      [{ title: 'Buy paint', notes: NOTES }],
-      { colorScheme: scheme, viewport: PHONE },
-    );
+    const { context, page } = await personWith(browser, [{ title: 'Buy paint', notes: NOTES }], {
+      colorScheme: scheme,
+      viewport: PHONE,
+    });
     await openWithKeyboard(page, 'Buy paint');
     await page.keyboard.type(' extra');
     await page.keyboard.press('Escape');
@@ -177,7 +165,7 @@ function limitTests(scheme: Scheme) {
   test(`stops at 1000 characters, shows what is left and never scrolls sideways (AC-9 AC-10, ${scheme})`, async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'limit', [{ title: 'Buy paint' }], {
+    const { context, page } = await personWith(browser, [{ title: 'Buy paint' }], {
       colorScheme: scheme,
       viewport: PHONE,
     });
@@ -213,7 +201,6 @@ test.describe('only one panel at a time and title-only search (AC-8 AC-4)', () =
   }) => {
     const { context, page } = await personWith(
       browser,
-      'switch',
       [{ title: 'Second task' }, { title: 'First task', notes: NOTES }],
       { viewport: PHONE },
     );
@@ -228,12 +215,9 @@ test.describe('only one panel at a time and title-only search (AC-8 AC-4)', () =
   });
 
   test('a word that appears only in the notes finds nothing (AC-4)', async ({ browser }) => {
-    const { context, page } = await personWith(
-      browser,
-      'search',
-      [{ title: 'Buy paint', notes: NOTES }],
-      { viewport: PHONE },
-    );
+    const { context, page } = await personWith(browser, [{ title: 'Buy paint', notes: NOTES }], {
+      viewport: PHONE,
+    });
     await page.getByRole('searchbox', { name: 'Search tasks' }).fill('Ravi');
     await expect(page.locator('.task-list-empty-text')).toHaveText('No tasks match your search.');
     await context.close();
