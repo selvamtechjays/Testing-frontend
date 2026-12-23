@@ -2,15 +2,12 @@
 // requires: frontend-running (Playwright webServer builds and previews the app, proxying /api); backend-running (real API on :4000 with the task-tags backend: tags and tagIds); real-db
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { signInAsEmptyUser } from './fixtures/sharedUsers';
 
-const PASSWORD = 'correct-horse-9';
 const PHONE = { width: 360, height: 740 };
 const THEMES = ['light', 'dark'] as const;
 type Scheme = (typeof THEMES)[number];
 const AA_TEXT = 4.5;
-
-const uniqueName = (prefix: string) =>
-  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 interface Person {
   context: BrowserContext;
@@ -27,10 +24,7 @@ interface Seed {
 async function personWith(browser: Browser, seed: Seed, scheme: Scheme): Promise<Person> {
   const context = await browser.newContext({ colorScheme: scheme, viewport: PHONE });
   const page = await context.newPage();
-  const registered = await page.request.post('/api/auth/register', {
-    data: { username: uniqueName('tags'), password: PASSWORD },
-  });
-  expect(registered.ok()).toBe(true);
+  await signInAsEmptyUser(context);
   const ids = new Map<string, string>();
   for (const name of seed.tags) {
     const made = await page.request.post('/api/tags', { data: { name } });
@@ -175,7 +169,7 @@ function wrapTest(scheme: Scheme) {
       `Array.from(${chipsIn('Busy task')}).map((chip) => chip.getBoundingClientRect().top)`,
     );
     expect(new Set(tops.map((top) => Math.round(top))).size).toBeGreaterThan(1);
-    const longChip = row.locator('.tag-chip').filter({ hasText: long });
+    const longChip = row.getByText(long, { exact: true });
     const cut = await page.evaluate<{ scroll: number; client: number; overflow: string }>(
       `(() => { const chip = Array.from(${chipsIn('Busy task')}).find((c) => c.textContent === ${JSON.stringify(long)}); return { scroll: chip.scrollWidth, client: chip.clientWidth, overflow: getComputedStyle(chip).textOverflow }; })()`,
     );

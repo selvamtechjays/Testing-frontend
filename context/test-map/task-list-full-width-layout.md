@@ -1,0 +1,45 @@
+---
+doc_type: test-map
+feature_id: TASK-TASK-LIST-FULL-WIDTH-LAYOUT
+produced_by: dev
+generated_at: 2026-12-08
+---
+
+# Test map — Task List fills the full window width (Task-45)
+
+Every row is runnable on its own. Copy the command. Build ran none of them; `/dev:commit` Stage 5 executes the map.
+
+| Kind | ID    | Scenario                                                                                                  | Tier   | Test                                                                                                                 | Run it                                                                                        | Needs                           | Fixtures |
+| ---- | ----- | --------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- | -------- |
+| AC   | AC-1  | `.shell-main` declares no max-width in any rule                                                           | unit   | `src/cssStandard.test.ts::the .shell-main frame declares no max-width in any rule (AC-1 AC-3)`                       | `npx vitest run src/cssStandard.test.ts -t "the .shell-main frame declares no max-width"`     | —                               | —        |
+| AC   | AC-1  | Content spans the window and lines up with the header at 1440px                                           | e2e    | `e2e/task-list-layout.spec.ts::at 1440px the content spans the window and lines up with the header (AC-1 AC-2 TS-1)` | `npx playwright test e2e/task-list-layout.spec.ts -g "at 1440px the content spans"`           | `frontend-running, real-layout` | —        |
+| AC   | AC-2  | Left edge equals brand left, right edge equals actions right                                              | e2e    | `e2e/task-list-layout.spec.ts::at 1440px the content spans the window and lines up with the header (AC-1 AC-2 TS-1)` | `npx playwright test e2e/task-list-layout.spec.ts -g "at 1440px the content spans"`           | `frontend-running, real-layout` | —        |
+| AC   | AC-3  | At 1920px the content still fills the window, no cap                                                      | e2e    | `e2e/task-list-layout.spec.ts::at 1920px the content still fills the window with no cap (AC-3 TS-2)`                 | `npx playwright test e2e/task-list-layout.spec.ts -g "at 1920px the content still fills"`     | `frontend-running, real-layout` | —        |
+| AC   | AC-4  | One column in the same order at 768px and 1440px                                                          | e2e    | `e2e/task-list-layout.spec.ts::stays one column in the same order at 768px and 1440px (AC-4 TS-3)`                   | `npx playwright test e2e/task-list-layout.spec.ts -g "stays one column in the same order"`    | `frontend-running, real-layout` | —        |
+| AC   | AC-5  | `--size-content` retired, `--size-auth` kept                                                              | unit   | `src/cssStandard.test.ts::the retired --size-content token is gone and --size-auth remains (AC-5 AC-10)`             | `npx vitest run src/cssStandard.test.ts -t "the retired --size-content token"`                | —                               | —        |
+| AC   | AC-5  | `.auth` keeps its centred card capped by `--size-auth`                                                    | unit   | `src/cssStandard.test.ts::Sign in and Create account keep their centred card capped by --size-auth (AC-5)`           | `npx vitest run src/cssStandard.test.ts -t "keep their centred card"`                         | —                               | —        |
+| AC   | AC-5  | /signin card is at most 26rem and centred at 1440px                                                       | e2e    | `e2e/task-list-layout.spec.ts::/signin keeps a narrow centred card at 1440px (AC-5 TS-4)`                            | `npx playwright test e2e/task-list-layout.spec.ts -g "/signin keeps a narrow"`                | `frontend-running, real-layout` | —        |
+| AC   | AC-5  | /register card is at most 26rem and centred at 1440px                                                     | e2e    | `e2e/task-list-layout.spec.ts::/register keeps a narrow centred card at 1440px (AC-5 TS-4)`                          | `npx playwright test e2e/task-list-layout.spec.ts -g "/register keeps a narrow"`              | `frontend-running, real-layout` | —        |
+| AC   | AC-6  | No sideways scroll at 360px                                                                               | e2e    | `e2e/task-list-layout.spec.ts::at 360px nothing scrolls sideways (AC-6 TS-5)`                                        | `npx playwright test e2e/task-list-layout.spec.ts -g "at 360px nothing scrolls"`              | `frontend-running, real-layout` | —        |
+| AC   | AC-7  | Empty-list message keeps its measure                                                                      | unit   | `src/cssStandard.test.ts::the empty and no-match message keeps its short measure (AC-7)`                             | `npx vitest run src/cssStandard.test.ts -t "keeps its short measure"`                         | —                               | —        |
+| AC   | AC-7  | Empty and no-match text is at most 20rem at 1440px                                                        | e2e    | `e2e/task-list-layout.spec.ts::the empty and no-match messages keep a short line (AC-7 TS-6)`                        | `npx playwright test e2e/task-list-layout.spec.ts -g "the empty and no-match messages"`       | `frontend-running, real-layout` | —        |
+| AC   | AC-8  | Page-entry animation leaves the Undo message out, so its centring transform holds                         | unit   | `src/cssStandard.test.ts::the page-entry rise leaves the Undo message out, so its centring transform holds (AC-8)`   | `npx vitest run src/cssStandard.test.ts -t "the page-entry rise leaves the Undo message out"` | —                               | —        |
+| AC   | AC-8  | Undo message centre sits at half the window                                                               | e2e    | `e2e/task-list-layout.spec.ts::the Undo message stays at the bottom centre (AC-8 TS-7)`                              | `npx playwright test e2e/task-list-layout.spec.ts -g "the Undo message stays"`                | `frontend-running, real-layout` | —        |
+| AC   | AC-9  | Notes, tags and Manage tags open with no sideways overflow, light                                         | e2e    | `e2e/task-list-layout.spec.ts::notes, tags and Manage tags open cleanly at 1440px in light (AC-9 AC-10 TS-8)`        | `npx playwright test e2e/task-list-layout.spec.ts -g "open cleanly at 1440px in light"`       | `frontend-running, real-layout` | —        |
+| AC   | AC-9  | Notes, tags and Manage tags open with no sideways overflow, dark                                          | e2e    | `e2e/task-list-layout.spec.ts::notes, tags and Manage tags open cleanly at 1440px in dark (AC-9 AC-10 TS-8)`         | `npx playwright test e2e/task-list-layout.spec.ts -g "open cleanly at 1440px in dark"`        | `frontend-running, real-layout` | —        |
+| AC   | AC-10 | Palette, focus ring and token rules still hold in both themes                                             | unit   | `src/cssStandard.test.ts::keeps the 3px focus ring token and uses it for every outline (CSS-FE-006)`                 | `npx vitest run src/cssStandard.test.ts -t "keeps the 3px focus ring token"`                  | —                               | —        |
+| AC   | AC-10 | No behavioural regression: only the .shell-main cap is removed (diff reviewed; existing suites untouched) | review | `src/App.css`                                                                                                        | `git diff dev -- src/App.css src/index.css`                                                   | —                               | —        |
+
+## Run everything for this feature
+
+```bash
+npm test                                            # unit + component
+npx playwright test e2e/task-list-layout.spec.ts    # layout journeys
+npm run test:coverage                               # coverage thresholds
+```
+
+## Not automated
+
+| ID    | Scenario                                                           | Why                                                                         | How to check by hand                                     |
+| ----- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------------- |
+| AC-10 | 44px targets and visible focus ring on every control at full width | geometry per control is covered by existing suites; no new control is added | `npm run dev`, tab through / at 1440px in light and dark |

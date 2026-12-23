@@ -2,13 +2,9 @@
 // requires: frontend-running (Playwright webServer builds and previews the app, proxying /api); backend-running (real API on :4000 with Task-22 search); real-db
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { signInAsEmptyUser } from './fixtures/sharedUsers';
 
-const PASSWORD = 'correct-horse-9';
 const NO_MATCH = 'No tasks match your search.';
-
-/** A unique username per run (3 to 30 letters, numbers, underscores) so reruns never collide. */
-const uniqueName = (prefix: string) =>
-  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 interface Person {
   context: BrowserContext;
@@ -18,16 +14,12 @@ interface Person {
 /** A fresh browser context signed in as a new user who owns exactly the given tasks. */
 async function personWith(
   browser: Browser,
-  prefix: string,
   titles: string[],
   options: { colorScheme?: 'light' | 'dark'; viewport?: { width: number; height: number } } = {},
 ): Promise<Person> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  const registered = await page.request.post('/api/auth/register', {
-    data: { username: uniqueName(prefix), password: PASSWORD },
-  });
-  expect(registered.ok()).toBe(true);
+  await signInAsEmptyUser(context);
   // Oldest first, so the newest-first list reads back in reverse.
   for (const title of titles) {
     const created = await page.request.post('/api/tasks', { data: { title } });
@@ -43,7 +35,7 @@ test.describe('search tasks by title', () => {
   test('typing narrows the list and clearing restores it, ignoring capitals (AC-1 AC-2 AC-3 AC-6)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'srch', ['Pay rent', 'Buy milk']);
+    const { context, page } = await personWith(browser, ['Pay rent', 'Buy milk']);
     await expect(titlesOnScreen(page)).toHaveCount(2);
 
     const box = page.getByRole('searchbox', { name: 'Search tasks' });
@@ -63,7 +55,7 @@ test.describe('search tasks by title', () => {
   });
 
   test('shows the no-match text when nothing contains the search (AC-7)', async ({ browser }) => {
-    const { context, page } = await personWith(browser, 'nomatch', ['Buy milk']);
+    const { context, page } = await personWith(browser, ['Buy milk']);
     await page.getByRole('searchbox', { name: 'Search tasks' }).fill('zzz');
     await expect(page.getByText(NO_MATCH).first()).toBeVisible();
     await expect(titlesOnScreen(page)).toHaveCount(0);
@@ -71,7 +63,7 @@ test.describe('search tasks by title', () => {
   });
 
   test('regex characters are matched literally (AC-1)', async ({ browser }) => {
-    const { context, page } = await personWith(browser, 'literal', ['Plan a+b', 'Plan aab']);
+    const { context, page } = await personWith(browser, ['Plan a+b', 'Plan aab']);
     await page.getByRole('searchbox', { name: 'Search tasks' }).fill('a+b');
     await expect(titlesOnScreen(page)).toHaveCount(1);
     await expect(titlesOnScreen(page).first()).toContainText('Plan a+b');
@@ -83,8 +75,8 @@ test.describe('search privacy and keyboard use', () => {
   test('never shows another user their tasks, even for an exact title (AC-5)', async ({
     browser,
   }) => {
-    const alice = await personWith(browser, 'alice', ['Secret milk plan']);
-    const bob = await personWith(browser, 'bob', ['Buy bread']);
+    const alice = await personWith(browser, ['Secret milk plan']);
+    const bob = await personWith(browser, ['Buy bread']);
     const box = bob.page.getByRole('searchbox', { name: 'Search tasks' });
     await box.fill('milk');
     await expect(bob.page.getByText(NO_MATCH).first()).toBeVisible();
@@ -100,7 +92,7 @@ test.describe('search privacy and keyboard use', () => {
   test('is usable by keyboard alone, and Escape clears the box (AC-6 AC-8)', async ({
     browser,
   }) => {
-    const { context, page } = await personWith(browser, 'kbd', ['Pay rent', 'Buy milk']);
+    const { context, page } = await personWith(browser, ['Pay rent', 'Buy milk']);
     const box = page.getByRole('searchbox', { name: 'Search tasks' });
     await box.focus();
     await expect(box).toBeFocused();
@@ -118,7 +110,7 @@ test.describe('search box layout', () => {
     test(`fits a 360px screen with no sideways scroll in ${colorScheme} mode, 44px tall (AC-8)`, async ({
       browser,
     }) => {
-      const { context, page } = await personWith(browser, `w360${colorScheme}`, ['Buy milk'], {
+      const { context, page } = await personWith(browser, ['Buy milk'], {
         colorScheme,
         viewport: { width: 360, height: 740 },
       });

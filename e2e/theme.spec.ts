@@ -27,7 +27,7 @@ test('follows a dark device by default (Task-21 AC-2)', async ({ browser }) => {
   const context = await newContext(browser, { colorScheme: 'dark' });
   const page = await context.newPage();
   await page.goto('/signin');
-  await page.locator('.auth-orb').first().waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   expect(await readToken(page, '--color-bg')).toBe(DARK_BG);
   await context.close();
 });
@@ -36,7 +36,7 @@ test('follows a light device by default (Task-21 AC-2)', async ({ browser }) => 
   const context = await newContext(browser, { colorScheme: 'light' });
   const page = await context.newPage();
   await page.goto('/signin');
-  await page.locator('.auth-orb').first().waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   expect(await readToken(page, '--color-bg')).toBe(LIGHT_BG);
   await context.close();
 });
@@ -47,7 +47,7 @@ test('toggle overrides the device and the choice survives a reload (Task-21 AC-2
   const context = await newContext(browser, { colorScheme: 'light' });
   const page = await context.newPage();
   await page.goto('/signin');
-  await page.locator('.auth-orb').first().waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByRole('button', { name: 'Dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(await readToken(page, '--color-bg')).toBe(DARK_BG);
@@ -81,7 +81,7 @@ test('reduced motion stops the ambient animation (Task-21 AC-5)', async ({ brows
   const context = await newContext(browser, { reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/signin');
-  await page.locator('.auth-orb').first().waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'true');
   const name = await page.evaluate(
     "getComputedStyle(document.querySelector('.auth-orb')).animationName",
@@ -96,7 +96,7 @@ test('reduced motion applies live when the device setting changes (Task-21 AC-5)
   const context = await newContext(browser, { reducedMotion: 'no-preference' });
   const page = await context.newPage();
   await page.goto('/signin');
-  await page.locator('.auth-orb').first().waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'false');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'true');
@@ -113,7 +113,7 @@ test('keeps a 44px toggle and no sideways scroll at 360px wide (Task-21 AC-6)', 
   await page.route('**/api/auth/me', (route) => route.fulfill(SIGNED_OUT));
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/signin');
-  await page.locator('.auth-orb').first().waitFor({ state: 'attached' });
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   const box = await page.getByRole('button', { name: 'Dark mode' }).boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(44);
   expect(box?.height).toBeGreaterThanOrEqual(44);
