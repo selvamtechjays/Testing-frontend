@@ -18,7 +18,9 @@ test(
 
     await test.step('1. Click "Delete Buy milk"', async () => {
       // Frozen from here: the undo window's own 5-second timer can never fire, so any DELETE comes from the reload.
-      await page.clock.pauseAt(new Date(Date.now() + 60_000));
+      // Paused 1 s past the page's own time (pauseAt cannot go back, and the page clock keeps moving).
+      // A bigger jump could fire the app's other timers; the add is already saved, and 1 s fires nothing.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
       await page.getByRole('button', { name: 'Delete Buy milk' }).click();
       const toast = page.getByRole('status').filter({ hasText: 'Task deleted' });
       await expect(toast).toBeVisible();

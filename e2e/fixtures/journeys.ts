@@ -6,7 +6,10 @@ import {
   type Page,
   type Request,
 } from '@playwright/test';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 /** A username the backend accepts (3 to 30 letters, numbers, underscores), unique per call. */
 export const uniqueUsername = (prefix = 'e2e') =>
@@ -15,10 +18,15 @@ export const uniqueUsername = (prefix = 'e2e') =>
 /** A generated password for a user created by the test; never written in a test. */
 export const generatedPassword = () => randomBytes(9).toString('base64url');
 
-/** Adds a task through the New task field on / and waits until its row is listed. */
+/** Adds a task through the New task field on / and waits until the server has saved it and its row is listed. */
 export async function addTaskThroughForm(page: Page, title: string): Promise<void> {
   await page.getByRole('textbox', { name: 'New task' }).fill(title);
+  // The row shows before the save is answered; a test that moves the clock or reloads must not race it.
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/tasks',
+  );
   await page.getByRole('button', { name: 'Add' }).click();
+  expect((await saved).ok(), 'the new task was not saved').toBe(true);
   await expect(
     page.getByRole('list', { name: 'Your tasks' }).getByText(title, { exact: true }),
   ).toBeVisible();
@@ -69,24 +77,55 @@ export async function serverStatusOf(api: APIRequestContext, title: string): Pro
   return task!.status === 'completed' ? 'Completed' : 'Pending';
 }
 
-/**
- * Signs the user in once with the right password from a separate client, which clears the
- * server's failed sign-in count for that username (DEC-303: 5 failures per 15 minutes).
- * Wrong-password tests call it after their checks, so repeated runs never lock the shared user out.
+/*
+ * DEC-303 counts failed sign-ins per username (5 per 15 minutes) and all sign-ins per address
+ * (10 per 15 minutes). Wrong-password tests share a user, so this machine keeps its own log of the
+ * failures it caused and clears the count with one right-password sign-in only when the next
+ * failure would reach the per-username limit: about once every 4 runs, not after every run.
  */
-export async function clearFailedSignIns(
+const FAILED_SIGN_IN_LIMIT = 5;
+const FAILED_SIGN_IN_WINDOW_MS = 15 * 60_000;
+const failureLogFor = (baseURL: string, username: string) =>
+  path.join(
+    os.tmpdir(),
+    'tasknest-e2e-users',
+    `failed-${createHash('sha256').update(`${baseURL} ${username}`).digest('hex').slice(0, 12)}.json`,
+  );
+
+/**
+ * Call before the test's wrong-password attempt; records it and keeps the user under the limit.
+ * clearAt: how many logged failures trigger the clearing sign-in (at most 4). Give each shared user
+ * a different value so two users' clearing sign-ins rarely land in the same run.
+ */
+export async function makeRoomForFailedSignIn(
   baseURL: string,
   user: { username: string; password: string },
+  clearAt = FAILED_SIGN_IN_LIMIT - 1,
 ): Promise<void> {
-  const api = await apiRequest.newContext({ baseURL });
+  const file = failureLogFor(baseURL, user.username);
+  let times: number[] = [];
   try {
-    const res = await api.post('/api/auth/login', {
-      data: { username: user.username, password: user.password },
-    });
-    expect(res.ok(), `the clearing sign-in for ${user.username} returned ${res.status()}`).toBe(
-      true,
+    times = (JSON.parse(fs.readFileSync(file, 'utf8')) as number[]).filter(
+      (t) => Date.now() - t < FAILED_SIGN_IN_WINDOW_MS,
     );
-  } finally {
-    await api.dispose();
+  } catch {
+    // No readable log: the server may hold failures this machine has not seen, so clear first.
+    times = Array.from({ length: FAILED_SIGN_IN_LIMIT - 1 }, () => Date.now());
   }
+  if (times.length >= Math.min(clearAt, FAILED_SIGN_IN_LIMIT - 1)) {
+    const api = await apiRequest.newContext({ baseURL });
+    try {
+      const res = await api.post('/api/auth/login', {
+        data: { username: user.username, password: user.password },
+      });
+      expect(res.ok(), `the clearing sign-in for ${user.username} returned ${res.status()}`).toBe(
+        true,
+      );
+    } finally {
+      await api.dispose();
+    }
+    times = [];
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, JSON.stringify([...times, Date.now()]), { mode: 0o600 });
 }

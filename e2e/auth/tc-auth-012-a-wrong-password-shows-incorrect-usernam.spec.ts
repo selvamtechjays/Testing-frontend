@@ -1,19 +1,14 @@
 import { test, expect } from '../fixtures';
 import { ensureSharedUser } from '../fixtures/sharedUsers';
-import { clearFailedSignIns } from '../fixtures/journeys';
+import { makeRoomForFailedSignIn } from '../fixtures/journeys';
 
 // case: TC-AUTH-012 v1 · P1 · negative
 // source: JOURNEYS-CORE/R-008 (test-map sign-in-and-sign-out AC-6)
 // Runs against the real backend (real-backend project, one worker).
 
-// This test adds one failed sign-in for B; signing in with the right password afterwards clears the
-// count (DEC-303: 5 failures per 15 minutes), so reruns never lock B out. In afterEach, a failed clean-up
-// is reported next to the test's own result instead of replacing it.
-let toClear: { username: string; password: string } | undefined;
-test.afterEach(async () => {
-  if (toClear) await clearFailedSignIns(test.info().project.use.baseURL as string, toClear);
-  toClear = undefined;
-});
+// This test adds one failed sign-in for B. makeRoomForFailedSignIn keeps B under the per-username
+// limit (DEC-303: 5 failures per 15 minutes) without a sign-in after every run, which would use up
+// the per-address sign-in limit (10 per 15 minutes) when the auth tests run together.
 
 test(
   '[TC-AUTH-012] A wrong password shows "Incorrect username or password."',
@@ -22,7 +17,7 @@ test(
     // Shared user B: failed sign-ins count per username (5 per 15 minutes), so each wrong-password test uses its own.
     const baseURL = test.info().project.use.baseURL as string;
     const user = await ensureSharedUser(baseURL, 'B');
-    toClear = user;
+    await makeRoomForFailedSignIn(baseURL, user);
     await page.goto('/signin');
 
     await test.step('1. Enter the username', async () => {
